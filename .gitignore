@@ -1,14 +1,24 @@
+# Python
 __pycache__/
 *.py[cod]
-.venv/
-venv/
-.env
-.DS_Store
 *.egg-info/
 .pytest_cache/
+.ruff_cache/
 .ipynb_checkpoints/
 
-# training outputs
+# Virtual environment (recreate with `uv sync`)
+.venv/
+venv/
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+
+# Secrets
+.env
+
+# Training outputs
 checkpoints/
 runs/
 replays/
