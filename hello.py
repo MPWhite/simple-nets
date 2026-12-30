@@ -1,5 +1,3 @@
-from http.cookiejar import request_host
-
 import torch
 
 
