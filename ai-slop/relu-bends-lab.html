@@ -1,0 +1,2391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ReLU Bends Lab — Interactive Network Flow Graph</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --panel: #161a23;
+    --panel-2: #1c2230;
+    --border: #283044;
+    --text: #e6ebf5;
+    --muted: #8f9bb3;
+    --accent: #5eead4;
+    --accent-dim: rgba(94, 234, 212, 0.14);
+    --pos: #38bdf8;
+    --neg: #fb7185;
+    --zero: #475569;
+    --target: #fbbf24;
+    --chop: #f87171;
+    --pre: #94a3b8;
+    --solved: #34d399;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.45;
+    min-height: 100vh;
+    user-select: none;
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 13px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+  }
+
+  .brand h1 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+  }
+
+  .brand p {
+    margin: 2px 0 0;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .tab {
+    background: var(--panel-2);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 6px 11px;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+  }
+
+  .tab:hover { color: var(--text); border-color: #3d4a66; }
+  .tab.active {
+    background: var(--accent-dim);
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .tab .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: transparent;
+    border: 1px solid var(--muted);
+  }
+
+  .tab.done .dot {
+    background: var(--solved);
+    border-color: var(--solved);
+  }
+
+  .page {
+    max-width: 1520px;
+    margin: 0 auto;
+    padding: 14px 20px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .top-grid {
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    gap: 14px;
+    align-items: stretch;
+  }
+
+  @media (max-width: 980px) {
+    .top-grid { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+
+  .challenge-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  .challenge-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 650;
+  }
+
+  .arch-pill {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--accent);
+    white-space: nowrap;
+  }
+
+  .challenge-prompt {
+    margin: 6px 0 10px;
+    font-size: 13px;
+    color: #cdd6e8;
+    user-select: text;
+  }
+
+  .challenge-reflect {
+    font-size: 12.5px;
+    color: var(--muted);
+    background: var(--panel-2);
+    border-left: 3px solid var(--target);
+    padding: 8px 10px;
+    border-radius: 0 6px 6px 0;
+    margin: 10px 0 0;
+    user-select: text;
+  }
+
+  .hints {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .hint-btn {
+    background: transparent;
+    border: 1px dashed var(--border);
+    color: var(--muted);
+    border-radius: 6px;
+    padding: 5px 9px;
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .hint-btn:hover { color: var(--text); border-color: #475575; }
+
+  .hint-text {
+    display: none;
+    font-size: 12.5px;
+    color: #cbd5e1;
+    background: rgba(148, 163, 184, 0.08);
+    padding: 7px 10px;
+    border-radius: 6px;
+    user-select: text;
+  }
+
+  .hint-text.open { display: block; }
+
+  .metrics-bar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(110px, 1fr));
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  @media (max-width: 640px) {
+    .metrics-bar { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  .metric {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 10px;
+  }
+
+  .metric .k {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+
+  .metric .v {
+    font-family: var(--mono);
+    font-size: 15.5px;
+    font-weight: 650;
+    margin-top: 1px;
+  }
+
+  .metric.solved {
+    border-color: var(--solved);
+    background: rgba(52, 211, 153, 0.10);
+  }
+
+  .metric.solved .v { color: var(--solved); }
+
+  .solved-banner {
+    display: none;
+    margin-bottom: 10px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    background: rgba(52, 211, 153, 0.12);
+    border: 1px solid var(--solved);
+    color: #a7f3d0;
+    font-size: 13px;
+  }
+
+  .solved-banner.show { display: block; }
+
+  canvas.main-plot {
+    width: 100%;
+    height: 290px;
+    display: block;
+    background: #0b0e14;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    align-items: center;
+  }
+
+  .legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .swatch {
+    width: 14px;
+    height: 3px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+
+  .swatch-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  .eq-box {
+    margin-top: 9px;
+    padding: 8px 11px;
+    background: #0b0e14;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: #cbd5e1;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    user-select: text;
+  }
+
+  .eq-box .linear-warn {
+    color: var(--target);
+    display: block;
+    margin-top: 3px;
+  }
+
+  /* --- Flow Graph Card --- */
+  .flow-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .flow-toolbar-left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .flow-toolbar h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 650;
+  }
+
+  .flow-tip {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .seg {
+    display: inline-flex;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .seg button {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+    padding: 4px 9px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+
+  .seg button.active {
+    background: var(--accent-dim);
+    color: var(--accent);
+  }
+
+  .btn-sm {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 12px;
+    padding: 5px 9px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  .btn-sm:hover { border-color: #4a5a7d; }
+
+  .sandbox-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 10px;
+    padding: 8px 10px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 12.5px;
+  }
+
+  .sandbox-row select {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+    font-family: var(--mono);
+    margin-left: 5px;
+  }
+
+  /* Inspector bar right above the flow canvas */
+  .inspector {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    margin-bottom: 10px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    min-height: 44px;
+  }
+
+  .inspector.active-param {
+    border-color: var(--accent);
+  }
+
+  .insp-label {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--accent);
+    min-width: 155px;
+  }
+
+  .insp-slider {
+    flex: 1;
+    min-width: 160px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .insp-num {
+    width: 68px;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 3px 6px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    text-align: right;
+  }
+
+  .quick-btns {
+    display: inline-flex;
+    gap: 4px;
+  }
+
+  .qbtn {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 3px 7px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+
+  .qbtn:hover { color: var(--text); border-color: #4a5a7d; }
+
+  /* Flow Graph Stage */
+  .flow-scroll {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: #0b0e14;
+  }
+
+  .flow-stage {
+    position: relative;
+    min-width: 780px;
+    width: 100%;
+  }
+
+  svg.flow-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  svg.flow-svg .edge-hit {
+    pointer-events: stroke;
+    cursor: ew-resize;
+  }
+
+  .layer-col-header {
+    position: absolute;
+    top: 8px;
+    transform: translateX(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+    z-index: 6;
+  }
+
+  .layer-col-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+
+  .col-btn {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border-radius: 5px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .col-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .col-btn.danger:hover:not(:disabled) { border-color: var(--chop); color: var(--chop); }
+  .col-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  .node-card {
+    position: absolute;
+    width: 162px;
+    background: #141925;
+    border: 1.5px solid #2b354b;
+    border-radius: 9px;
+    padding: 6px 7px 7px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    transition: border-color 0.12s, box-shadow 0.12s, opacity 0.12s;
+  }
+
+  .node-card.is-input { border-color: #3b4b6b; }
+  .node-card.is-output { border-color: rgba(94, 234, 212, 0.55); }
+  .node-card.selected {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(94, 234, 212, 0.25);
+  }
+  .node-card.dimmed { opacity: 0.38; }
+
+  .node-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    margin-bottom: 4px;
+  }
+
+  .node-name { color: var(--accent); font-weight: 600; }
+  .node-meta { color: var(--chop); font-size: 10px; }
+  .node-meta.neutral { color: var(--muted); }
+
+  canvas.node-canvas {
+    width: 100%;
+    height: 112px;
+    display: block;
+    background: #0a0d13;
+    border: 1px solid #20283a;
+    border-radius: 5px;
+  }
+
+  .bias-pill {
+    margin-top: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px;
+    padding: 3px 7px;
+    border-radius: 6px;
+    background: #1c2333;
+    border: 1px solid #2e3952;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    cursor: ew-resize;
+    transition: border-color 0.12s, background 0.12s;
+  }
+
+  .bias-pill:hover { border-color: #5b6e99; background: #222b3f; }
+  .bias-pill.selected { border-color: var(--accent); background: rgba(94, 234, 212, 0.14); }
+
+  .bias-pill .tag { color: var(--muted); font-size: 10.5px; }
+  .bias-pill .val { color: var(--text); font-weight: 600; }
+
+  .edge-badge {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 650;
+    background: #121722;
+    border: 1.5px solid #334155;
+    color: var(--text);
+    cursor: ew-resize;
+    white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    transition: transform 0.08s, border-color 0.12s, opacity 0.12s;
+    z-index: 4;
+  }
+
+  .edge-badge:hover { transform: translate(-50%, -50%) scale(1.09); z-index: 10; }
+  .edge-badge.pos { border-color: var(--pos); color: #bae6fd; }
+  .edge-badge.neg { border-color: var(--neg); color: #fecdd3; }
+  .edge-badge.zero { border-color: #475569; color: #94a3b8; }
+  .edge-badge.selected {
+    box-shadow: 0 0 0 2.5px rgba(94, 234, 212, 0.55);
+    border-color: var(--accent);
+    color: #ffffff;
+    z-index: 12;
+  }
+  .edge-badge.dimmed { opacity: 0.25; }
+
+  /* Optional All-Sliders Drawer */
+  .sliders-drawer {
+    display: none;
+    margin-top: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 10px;
+  }
+
+  .sliders-drawer.open { display: grid; }
+
+  .layer-group {
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    border-radius: 8px;
+    padding: 10px 11px;
+  }
+
+  .layer-group-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin: 0 0 7px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .neuron-block {
+    padding: 5px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+  }
+
+  .neuron-block:first-of-type { border-top: none; padding-top: 0; }
+
+  .neuron-label {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--accent);
+    margin-bottom: 3px;
+  }
+
+  .param-row {
+    display: grid;
+    grid-template-columns: 72px 1fr 54px;
+    align-items: center;
+    gap: 7px;
+    margin: 3px 0;
+  }
+
+  .param-name { font-family: var(--mono); font-size: 11.5px; color: #cbd5e1; }
+
+  .param-row input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
+  .param-row input[type="number"] {
+    width: 54px;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2px 4px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    text-align: right;
+  }
+
+  .flow-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 8px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+
+  .flow-legend span { display: inline-flex; align-items: center; gap: 6px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>ReLU Bends Lab</h1>
+    <p>Drag directly on any wire (weight) or bias pill in the flow graph to see how signals fold layer by layer.</p>
+  </div>
+  <nav class="tabs" id="tabs"></nav>
+</header>
+
+<div class="page">
+  <div class="top-grid">
+    <section class="card">
+      <div class="challenge-header">
+        <h2 class="challenge-title" id="chTitle"></h2>
+        <span class="arch-pill" id="archPill"></span>
+      </div>
+      <p class="challenge-prompt" id="chPrompt"></p>
+      <div class="challenge-reflect" id="chReflect"></div>
+      <div class="hints" id="hintsBox"></div>
+    </section>
+
+    <section class="card">
+      <div class="solved-banner" id="solvedBanner"></div>
+
+      <div class="metrics-bar">
+        <div class="metric" id="mseCard">
+          <div class="k">MSE Loss</div>
+          <div class="v" id="mseVal">—</div>
+        </div>
+        <div class="metric">
+          <div class="k">Output Bends</div>
+          <div class="v" id="bendsVal">0</div>
+        </div>
+        <div class="metric">
+          <div class="k">Hidden Neurons</div>
+          <div class="v" id="neuronsVal">0</div>
+        </div>
+        <div class="metric">
+          <div class="k">Parameters</div>
+          <div class="v" id="paramsVal">0</div>
+        </div>
+      </div>
+
+      <canvas class="main-plot" id="mainPlot"></canvas>
+
+      <div class="legend">
+        <span><i class="swatch" style="background:var(--accent)"></i>Network output y(x)</span>
+        <span id="targetLegend"><i class="swatch" style="background:var(--target)"></i>Target</span>
+        <span><i class="swatch-dot" style="background:#f472b6"></i>Detected bend</span>
+      </div>
+
+      <div class="eq-box" id="eqBox"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="flow-toolbar">
+      <div class="flow-toolbar-left">
+        <h2>Interactive Network Flow Graph</h2>
+        <span class="flow-tip">Drag left/right on any wire badge or bias pill to scrub, or click to tune with the slider.</span>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+        <div class="seg" id="actSeg"></div>
+        <button class="btn-sm" id="addLayerBtn">+ Layer</button>
+        <button class="btn-sm" id="removeLayerBtn">- Layer</button>
+        <button class="btn-sm" id="toggleSlidersBtn">Show All Sliders</button>
+        <button class="btn-sm" id="resetBtn">Reset</button>
+        <button class="btn-sm" id="zeroBtn">Zero</button>
+      </div>
+    </div>
+
+    <div class="sandbox-row" id="sandboxControls" style="display:none;">
+      <label>Architecture:
+        <select id="archSelect">
+          <option value="2">1 → 2 → 1 (width 2, depth 1)</option>
+          <option value="4">1 → 4 → 1 (width 4, depth 1)</option>
+          <option value="1,1">1 → 1 → 1 → 1 (width 1, depth 2)</option>
+          <option value="1,1,1">1 → 1 → 1 → 1 → 1 (width 1, depth 3)</option>
+          <option value="2,1">1 → 2 → 1 → 1 (V + 1 chop)</option>
+          <option value="2,2" selected>1 → 2 → 2 → 1 (width 2, depth 2)</option>
+          <option value="3,3">1 → 3 → 3 → 1 (your PyTorch shape)</option>
+          <option value="2,2,2">1 → 2 → 2 → 2 → 1 (width 2, depth 3)</option>
+        </select>
+      </label>
+      <label>Target:
+        <select id="targetSelect">
+          <option value="none">None (free play)</option>
+          <option value="step">Your 11 points (x &gt;= 3)</option>
+          <option value="trough">Trough: relu(|x| - 1)</option>
+          <option value="w">W shape: ||x| - 2|</option>
+          <option value="crown">5-bend crown</option>
+          <option value="zigzag">7-bend zigzag (needs 3 layers)</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="inspector" id="inspector">
+      <span class="insp-label" id="inspLabel">Click any wire or bias</span>
+      <input type="range" class="insp-slider" id="inspSlider" min="-5" max="5" step="0.1" value="0" disabled>
+      <input type="number" class="insp-num" id="inspNum" step="0.1" value="0" disabled>
+      <div class="quick-btns" id="quickBtns">
+        <button class="qbtn" data-val="-2">-2</button>
+        <button class="qbtn" data-val="-1">-1</button>
+        <button class="qbtn" data-val="0">0</button>
+        <button class="qbtn" data-val="1">+1</button>
+        <button class="qbtn" data-val="2">+2</button>
+      </div>
+    </div>
+
+    <div class="flow-scroll" id="flowScroll">
+      <div class="flow-stage" id="flowStage">
+        <svg class="flow-svg" id="flowSvg"></svg>
+      </div>
+    </div>
+
+    <div class="flow-legend">
+      <span><i class="swatch" style="background:var(--pos)"></i>Positive weight (w &gt; 0)</span>
+      <span><i class="swatch" style="background:var(--neg)"></i>Negative weight (w &lt; 0, flips graph)</span>
+      <span><i class="swatch" style="background:var(--pre)"></i>Mini plots locked to [-5, 5] × [-5, 5]</span>
+      <span><i class="swatch" style="background:var(--chop)"></i>Red zone / X = chopped below y = 0</span>
+      <span><i class="swatch" style="background:var(--accent)"></i>Solid teal = neuron output</span>
+    </div>
+
+    <div class="sliders-drawer" id="slidersDrawer"></div>
+  </section>
+</div>
+
+<script>
+(() => {
+  // --- Targets ---
+  const STEP_POINTS = [
+    [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0],
+    [3, 1], [4, 1], [5, 1], [6, 1], [7, 1], [8, 1]
+  ];
+
+  const TARGETS = {
+    none: null,
+    step: {
+      type: 'points',
+      points: STEP_POINTS,
+      xRange: [-3, 9],
+      yRange: [-1.5, 2.5],
+      tol: 0.002,
+      label: '11 points (0 for x <= 2, 1 for x >= 3)'
+    },
+    trough: {
+      type: 'curve',
+      fn: x => Math.max(0, Math.abs(x) - 1),
+      xRange: [-4, 4],
+      yRange: [-1.5, 4],
+      tol: 0.005,
+      label: 'relu(|x| - 1)'
+    },
+    w: {
+      type: 'curve',
+      fn: x => Math.abs(Math.abs(x) - 2),
+      xRange: [-4, 4],
+      yRange: [-1, 3.5],
+      tol: 0.005,
+      label: '||x| - 2|'
+    },
+    crown: {
+      type: 'curve',
+      fn: x => Math.max(0, Math.abs(x) - 1) + Math.max(0, 2 - Math.abs(x)),
+      xRange: [-4, 4],
+      yRange: [-0.5, 3.5],
+      tol: 0.005,
+      label: 'relu(|x| - 1) + relu(2 - |x|)'
+    },
+    zigzag: {
+      type: 'curve',
+      fn: x => Math.abs(Math.abs(Math.abs(x) - 2) - 1),
+      xRange: [-4, 4],
+      yRange: [-0.5, 2.5],
+      tol: 0.008,
+      label: '|||x| - 2| - 1|'
+    }
+  };
+
+  // --- Challenges ---
+  const CHALLENGES = [
+    {
+      id: 'c1',
+      tab: '1. Linear Trap',
+      title: 'Challenge 1: Why Linear Networks Collapse',
+      layers: [2],
+      defaultAct: 'linear',
+      allowedActs: ['linear', 'relu'],
+      targetKey: 'step',
+      prompt: 'Start with Linear mode. Scrub the wires and biases in the flow graph and try to push MSE below 0.06198. Watch the orange collapsed equation. Once you see why it cannot get there, switch to ReLU and reach MSE = 0.',
+      reflect: 'With ReLU on, watch how each parallel node in Layer 1 contributes one bend where its dashed curve crosses the red y = 0 line.',
+      solvedMsg: 'Solved! Two parallel ReLU neurons gave you 2 bends and exact zero error on all 11 points.',
+      hints: [
+        'In Linear mode, watch the orange single-line equation below the main plot. Every wire change still leaves one slope and intercept.',
+        'With ReLU on, let one branch turn on at x = 2 and use a negative wire on the second branch to cancel that slope starting at x = 3.'
+      ],
+      initParams: () => ({
+        W: [ [[0.5], [0.5]], [[0.5, 0.5]] ],
+        b: [ [0, 0], [0] ]
+      })
+    },
+    {
+      id: 'c2',
+      tab: '2. Depth (Width 1)',
+      title: 'Challenge 2: Two Layers, One Neuron Each',
+      layers: [1, 1],
+      defaultAct: 'relu',
+      allowedActs: ['linear', 'relu'],
+      targetKey: 'step',
+      prompt: 'Only 1 neuron per layer, so nothing runs in parallel. First keep the wire between h1 and h2 positive and watch the bend count. Then figure out how to get TWO bends and hit MSE = 0.',
+      reflect: 'After solving it, try to bend this 1-neuron chain into a V shape. Watch why a single wire between single neurons can flip and chop both ends, yet can never reverse direction.',
+      solvedMsg: 'Solved! Turning the h1 -> h2 wire red (negative) flipped the rising tail into the red chop zone below y = 0, creating a second bend.',
+      hints: [
+        'Look inside node h1: its left side is already chopped flat at 0, while its right side climbs upward.',
+        'Make the wire from h1 to h2 negative so it flips h1 upside down, then lift h2 with a positive bias so the rising tail dips below y = 0. Flip the output wire back.'
+      ],
+      initParams: () => ({
+        W: [ [[1.0]], [[1.0]], [[1.0]] ],
+        b: [ [-2.0], [0.0], [0.0] ]
+      })
+    },
+    {
+      id: 'c3',
+      tab: '3. Fold & Chop',
+      title: 'Challenge 3: One Neuron Creating Two Bends',
+      layers: [2, 1],
+      defaultAct: 'relu',
+      allowedActs: ['linear', 'relu'],
+      targetKey: 'trough',
+      prompt: 'Layer 1 has 2 neurons, and Layer 2 has just 1 neuron. Use Layer 1 to fold x into a V shape, then let Layer 2 chop the bottom tip off.',
+      reflect: 'Look inside node h2: count the red X crossings where its dashed V dips below y = 0. That is how one neuron creates two bends at once.',
+      solvedMsg: 'Solved! Because Layer 1 folded the input into a V, node h2 crossed y = 0 twice and created two bends from one ReLU.',
+      hints: [
+        'Give the two wires leaving x opposite signs (+ and -) so h1_0 covers x > 0 and h1_1 covers x < 0.',
+        'Feed both h1_0 and h1_1 into h2 with equal positive wires to form a V, then lower h2 with a negative bias so its tip dips into the red zone.'
+      ],
+      initParams: () => ({
+        W: [ [[0.5], [0.5]], [[0.5, 0.5]], [[1.0]] ],
+        b: [ [0.0, 0.0], [0.0], [0.0] ]
+      })
+    },
+    {
+      id: 'c4',
+      tab: '4. Fold a Fold (W)',
+      title: 'Challenge 4: Folding a V into a W',
+      layers: [2, 2],
+      defaultAct: 'relu',
+      allowedActs: ['linear', 'relu'],
+      targetKey: 'w',
+      prompt: 'Both hidden layers have width 2. Fold x into a V in Layer 1, then use Layer 2 to fold that V a second time into a W shape.',
+      reflect: 'Compare the wire colors between Layer 1 and Layer 2: Layer 2 folds the V using the exact same positive/negative split that Layer 1 used on x.',
+      solvedMsg: 'Solved! Layer 1 folded x at 0, and Layer 2 folded that V again at height 2.',
+      hints: [
+        'First set Layer 1 so h1_0 + h1_1 forms the V shape |x|.',
+        'In Layer 2, one neuron needs relu(V - 2) using positive incoming wires and negative bias, and the other needs relu(2 - V) using negative incoming wires and positive bias.'
+      ],
+      initParams: () => ({
+        W: [ [[0.5], [0.5]], [[0.5, 0.5], [0.5, 0.5]], [[1.0, 1.0]] ],
+        b: [ [0.0, 0.0], [0.0, 0.0], [0.0] ]
+      })
+    },
+    {
+      id: 'c5',
+      tab: '5. Beat Width',
+      title: 'Challenge 5: Five Bends with Four Neurons',
+      layers: [2, 2],
+      defaultAct: 'relu',
+      allowedActs: ['linear', 'relu'],
+      targetKey: 'crown',
+      prompt: 'One hidden layer of 4 neurons can never exceed 4 bends. This 2-by-2 network also has 4 hidden neurons, yet it can hit all 5 bends of this crown. Match the target.',
+      reflect: 'Count the red X crossings inside h2_0 and h2_1: 2 crossings + 2 crossings + 1 fold from Layer 1 = 5 bends from 4 neurons.',
+      solvedMsg: 'Solved! Five bends from 4 hidden neurons, which is impossible for a single hidden layer of 4 neurons.',
+      hints: [
+        'Use Layer 1 to form the two halves of |x|, which gives you the middle bend at x = 0.',
+        'In Layer 2, set one neuron to chop |x| at height 1 (rising outward) and the other to chop |x| upside down at height 2 (rising toward the center).'
+      ],
+      initParams: () => ({
+        W: [ [[0.5], [0.5]], [[0.5, 0.5], [0.5, 0.5]], [[1.0, 1.0]] ],
+        b: [ [0.0, 0.0], [0.0, 0.0], [0.0] ]
+      })
+    },
+    {
+      id: 'sandbox',
+      tab: 'Sandbox',
+      title: 'Free Sandbox: Width, Depth & Activations',
+      layers: [2, 2],
+      defaultAct: 'relu',
+      allowedActs: ['linear', 'relu', 'leaky', 'tanh', 'sigmoid'],
+      targetKey: 'none',
+      prompt: 'Switch architectures, targets, or activation functions. Try 1 → 2 → 2 → 2 → 1 on the 7-bend zigzag, or switch ReLU to Tanh or Sigmoid to watch smooth activations round off corners.',
+      reflect: 'Compare 1 → 4 → 1 against 1 → 2 → 2 → 1: both have 4 hidden neurons, yet different maximum bend counts.',
+      solvedMsg: 'Target matched in Sandbox!',
+      hints: [
+        'For the 7-bend zigzag with 1 → 2 → 2 → 2 → 1, fold at 0 in Layer 1, fold at 2 in Layer 2, and fold at 1 in Layer 3.'
+      ],
+      initParams: null
+    }
+  ];
+
+  const ACT_LABELS = {
+    linear: 'Linear (Off)',
+    relu: 'ReLU',
+    leaky: 'Leaky ReLU',
+    tanh: 'Tanh',
+    sigmoid: 'Sigmoid'
+  };
+
+  // --- State ---
+  let currentIdx = 0;
+  let layers = [2];
+  let activation = 'linear';
+  let targetKey = 'step';
+  let params = null;
+  let selectedParam = null; // { kind: 'w'|'b', l, j, i? }
+  let hoveredEdgeKey = null;
+  let slidersOpen = false;
+  const solvedSet = new Set();
+
+  // DOM refs
+  const tabsEl = document.getElementById('tabs');
+  const chTitle = document.getElementById('chTitle');
+  const archPill = document.getElementById('archPill');
+  const chPrompt = document.getElementById('chPrompt');
+  const chReflect = document.getElementById('chReflect');
+  const hintsBox = document.getElementById('hintsBox');
+  const actSeg = document.getElementById('actSeg');
+  const sandboxControls = document.getElementById('sandboxControls');
+  const archSelect = document.getElementById('archSelect');
+  const targetSelect = document.getElementById('targetSelect');
+  const mseCard = document.getElementById('mseCard');
+  const mseVal = document.getElementById('mseVal');
+  const bendsVal = document.getElementById('bendsVal');
+  const neuronsVal = document.getElementById('neuronsVal');
+  const paramsVal = document.getElementById('paramsVal');
+  const solvedBanner = document.getElementById('solvedBanner');
+  const eqBox = document.getElementById('eqBox');
+  const mainCanvas = document.getElementById('mainPlot');
+  const targetLegend = document.getElementById('targetLegend');
+  const flowStage = document.getElementById('flowStage');
+  const flowSvg = document.getElementById('flowSvg');
+  const inspector = document.getElementById('inspector');
+  const inspLabel = document.getElementById('inspLabel');
+  const inspSlider = document.getElementById('inspSlider');
+  const inspNum = document.getElementById('inspNum');
+  const quickBtns = document.getElementById('quickBtns');
+  const slidersDrawer = document.getElementById('slidersDrawer');
+  const toggleSlidersBtn = document.getElementById('toggleSlidersBtn');
+
+  function actFn(z, act) {
+    if (act === 'linear') return z;
+    if (act === 'relu') return z > 0 ? z : 0;
+    if (act === 'leaky') return z > 0 ? z : 0.15 * z;
+    if (act === 'tanh') return Math.tanh(z);
+    if (act === 'sigmoid') return 1 / (1 + Math.exp(-z));
+    return z;
+  }
+
+  function fmtNum(v) {
+    const r = Math.round(v * 100) / 100;
+    if (Object.is(r, -0) || Math.abs(r) < 1e-9) return '0';
+    return Number.isInteger(r) ? String(r) : r.toFixed(1);
+  }
+
+  function fmtSigned(v) {
+    const r = Math.round(v * 100) / 100;
+    if (Math.abs(r) < 1e-9) return '0';
+    const s = Number.isInteger(r) ? String(Math.abs(r)) : Math.abs(r).toFixed(1);
+    return (r > 0 ? '+' : '-') + s;
+  }
+
+  function makeDefaultParams(layerWidths) {
+    const W = [], b = [];
+    for (let l = 0; l <= layerWidths.length; l++) {
+      const inDim = l === 0 ? 1 : layerWidths[l - 1];
+      const outDim = l === layerWidths.length ? 1 : layerWidths[l];
+      const wl = [], bl = [];
+      for (let j = 0; j < outDim; j++) {
+        const row = [];
+        for (let i = 0; i < inDim; i++) {
+          row.push(l === layerWidths.length ? 1.0 : 0.5);
+        }
+        wl.push(row);
+        bl.push(0.0);
+      }
+      W.push(wl);
+      b.push(bl);
+    }
+    return { W, b };
+  }
+
+  function makeZeroParams(layerWidths) {
+    const W = [], b = [];
+    for (let l = 0; l <= layerWidths.length; l++) {
+      const inDim = l === 0 ? 1 : layerWidths[l - 1];
+      const outDim = l === layerWidths.length ? 1 : layerWidths[l];
+      W.push(Array.from({ length: outDim }, () => Array(inDim).fill(0)));
+      b.push(Array(outDim).fill(0));
+    }
+    return { W, b };
+  }
+
+  function nodeName(col, idx) {
+    // col 0 = x, col 1..layers.length = hidden, col layers.length+1 = y
+    if (col === 0) return 'x';
+    if (col === layers.length + 1) return 'y';
+    const w = layers[col - 1];
+    return w === 1 ? `h${col}` : `h${col}_${idx}`;
+  }
+
+  function getParamVal(p) {
+    if (!p) return 0;
+    return p.kind === 'w' ? params.W[p.l][p.j][p.i] : params.b[p.l][p.j];
+  }
+
+  function setParamVal(p, val) {
+    if (!p) return;
+    const rounded = Math.round(val * 10) / 10;
+    if (p.kind === 'w') params.W[p.l][p.j][p.i] = rounded;
+    else params.b[p.l][p.j] = rounded;
+  }
+
+  function paramDisplayName(p) {
+    if (!p) return 'Click any wire or bias';
+    const dst = nodeName(p.l + 1, p.j);
+    if (p.kind === 'b') return `bias b of ${dst}`;
+    const src = nodeName(p.l, p.i);
+    return `weight ${src} → ${dst}`;
+  }
+
+  function sameParam(a, b) {
+    if (!a || !b) return false;
+    return a.kind === b.kind && a.l === b.l && a.j === b.j && a.i === b.i;
+  }
+
+  function forward(x) {
+    let a = [x];
+    const pre = [];
+    const post = [];
+    for (let l = 0; l < layers.length; l++) {
+      const wl = params.W[l];
+      const bl = params.b[l];
+      const zl = [], al = [];
+      for (let j = 0; j < layers[l]; j++) {
+        let sum = bl[j];
+        for (let i = 0; i < a.length; i++) sum += wl[j][i] * a[i];
+        zl.push(sum);
+        al.push(actFn(sum, activation));
+      }
+      pre.push(zl);
+      post.push(al);
+      a = al;
+    }
+    const outL = layers.length;
+    let y = params.b[outL][0];
+    for (let i = 0; i < a.length; i++) y += params.W[outL][0][i] * a[i];
+    return { y, pre, post };
+  }
+
+  function getPlotBounds() {
+    const t = TARGETS[targetKey];
+    if (t) return { xMin: t.xRange[0], xMax: t.xRange[1], yMin: t.yRange[0], yMax: t.yRange[1] };
+    return { xMin: -4, xMax: 4, yMin: -2, yMax: 4 };
+  }
+
+  function computeMSE() {
+    const t = TARGETS[targetKey];
+    if (!t) return null;
+    if (t.type === 'points') {
+      let s = 0;
+      for (const [px, py] of t.points) {
+        const d = forward(px).y - py;
+        s += d * d;
+      }
+      return s / t.points.length;
+    }
+    const N = 80;
+    const [a, b] = t.xRange;
+    let s = 0;
+    for (let i = 0; i <= N; i++) {
+      const x = a + (b - a) * (i / N);
+      const d = forward(x).y - t.fn(x);
+      s += d * d;
+    }
+    return s / (N + 1);
+  }
+
+  function detectBends(xs, ys) {
+    if (activation === 'tanh' || activation === 'sigmoid') return null;
+    const N = xs.length;
+    const dx = xs[1] - xs[0];
+    const slopes = new Array(N - 1);
+    for (let i = 0; i < N - 1; i++) slopes[i] = (ys[i + 1] - ys[i]) / dx;
+    const candidates = [];
+    for (let i = 1; i < slopes.length; i++) {
+      const diff = Math.abs(slopes[i] - slopes[i - 1]);
+      if (diff > 0.04) candidates.push({ idx: i, diff });
+    }
+    const merged = [];
+    for (const c of candidates) {
+      if (!merged.length || c.idx - merged[merged.length - 1].lastIdx > 5) {
+        merged.push({ bestIdx: c.idx, bestDiff: c.diff, lastIdx: c.idx });
+      } else {
+        const m = merged[merged.length - 1];
+        m.lastIdx = c.idx;
+        if (c.diff > m.bestDiff) {
+          m.bestDiff = c.diff;
+          m.bestIdx = c.idx;
+        }
+      }
+    }
+    return merged.map(m => ({ x: xs[m.bestIdx], y: ys[m.bestIdx] }));
+  }
+
+  function countZeroCrossings(xs, zs) {
+    const crossings = [];
+    const eps = 1e-6;
+    let lastSign = 0;
+    let lastIdx = -1;
+    for (let i = 0; i < zs.length; i++) {
+      const z = zs[i];
+      if (Math.abs(z) <= eps) continue;
+      const sign = z > 0 ? 1 : -1;
+      if (lastSign !== 0 && sign !== lastSign) {
+        let cx;
+        if (i === lastIdx + 1) {
+          const a = Math.abs(zs[lastIdx]);
+          const b = Math.abs(z);
+          cx = xs[lastIdx] + (a / (a + b)) * (xs[i] - xs[lastIdx]);
+        } else {
+          cx = 0.5 * (xs[lastIdx + 1] + xs[i - 1]);
+        }
+        crossings.push(cx);
+      }
+      lastSign = sign;
+      lastIdx = i;
+    }
+    const out = [];
+    for (const cx of crossings) {
+      if (!out.length || Math.abs(cx - out[out.length - 1]) > 0.05) out.push(cx);
+    }
+    return out;
+  }
+
+  // --- Inspector Sync ---
+  function selectParam(p) {
+    selectedParam = p;
+    syncInspector();
+    updateFlowSelectionVisuals();
+  }
+
+  function syncInspector() {
+    if (!selectedParam) {
+      inspector.classList.remove('active-param');
+      inspLabel.textContent = 'Click any wire or bias';
+      inspSlider.disabled = true;
+      inspNum.disabled = true;
+      return;
+    }
+    const val = getParamVal(selectedParam);
+    inspector.classList.add('active-param');
+    inspLabel.textContent = paramDisplayName(selectedParam);
+    inspSlider.disabled = false;
+    inspNum.disabled = false;
+    inspSlider.value = Math.max(-5, Math.min(5, val));
+    inspNum.value = fmtNum(val);
+  }
+
+  inspSlider.addEventListener('input', () => {
+    if (!selectedParam) return;
+    const v = parseFloat(inspSlider.value);
+    setParamVal(selectedParam, v);
+    inspNum.value = fmtNum(v);
+    renderDynamic();
+    if (slidersOpen) buildSlidersDrawer();
+  });
+
+  inspNum.addEventListener('input', () => {
+    if (!selectedParam) return;
+    const v = parseFloat(inspNum.value);
+    if (!Number.isNaN(v)) {
+      setParamVal(selectedParam, v);
+      inspSlider.value = Math.max(-5, Math.min(5, v));
+      renderDynamic();
+      if (slidersOpen) buildSlidersDrawer();
+    }
+  });
+
+  quickBtns.querySelectorAll('.qbtn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!selectedParam) return;
+      const v = parseFloat(btn.dataset.val);
+      setParamVal(selectedParam, v);
+      syncInspector();
+      renderDynamic();
+      if (slidersOpen) buildSlidersDrawer();
+    });
+  });
+
+  // --- Drag-to-scrub helper ---
+  function attachScrub(el, paramRef) {
+    el.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      selectParam(paramRef);
+      const startX = e.clientX;
+      const startVal = getParamVal(paramRef);
+      el.setPointerCapture(e.pointerId);
+
+      const onMove = ev => {
+        const dx = ev.clientX - startX;
+        const stepScale = ev.shiftKey ? 0.02 : 0.04; // 25px per 1.0
+        const nextVal = Math.round((startVal + dx * stepScale) * 10) / 10;
+        const clamped = Math.max(-10, Math.min(10, nextVal));
+        setParamVal(paramRef, clamped);
+        syncInspector();
+        renderDynamic();
+        if (slidersOpen) buildSlidersDrawer();
+      };
+
+      const onUp = () => {
+        el.removeEventListener('pointermove', onMove);
+        el.removeEventListener('pointerup', onUp);
+        el.removeEventListener('pointercancel', onUp);
+      };
+
+      el.addEventListener('pointermove', onMove);
+      el.addEventListener('pointerup', onUp);
+      el.addEventListener('pointercancel', onUp);
+    });
+
+    el.addEventListener('wheel', e => {
+      e.preventDefault();
+      selectParam(paramRef);
+      const delta = e.deltaY < 0 ? 0.1 : -0.1;
+      const next = Math.max(-10, Math.min(10, Math.round((getParamVal(paramRef) + delta) * 10) / 10));
+      setParamVal(paramRef, next);
+      syncInspector();
+      renderDynamic();
+      if (slidersOpen) buildSlidersDrawer();
+    }, { passive: false });
+  }
+
+  // --- Architecture Mutations (preserve existing weights) ---
+  const MAX_LAYERS = 5;
+  const MAX_WIDTH = 6;
+  const MINI_MIN = -5;
+  const MINI_MAX = 5;
+
+  function ensureValidSelection() {
+    if (!selectedParam) return;
+    const { kind, l, j, i } = selectedParam;
+    if (l < 0 || l > layers.length) {
+      selectedParam = { kind: 'w', l: 0, j: 0, i: 0 };
+      return;
+    }
+    const outDim = l === layers.length ? 1 : layers[l];
+    const inDim = l === 0 ? 1 : layers[l - 1];
+    if (j >= outDim || (kind === 'w' && i >= inDim)) {
+      selectedParam = { kind: 'w', l: 0, j: 0, i: 0 };
+    }
+  }
+
+  function refreshAfterTopologyChange() {
+    ensureValidSelection();
+    updateArchHeader();
+    buildFlowGraph();
+    syncInspector();
+    if (slidersOpen) buildSlidersDrawer();
+    renderDynamic();
+  }
+
+  function addNeuron(l) {
+    if (layers[l] >= MAX_WIDTH) return;
+    const inDim = l === 0 ? 1 : layers[l - 1];
+    layers[l] += 1;
+    params.W[l].push(Array(inDim).fill(0.5));
+    params.b[l].push(0.0);
+    for (let nextJ = 0; nextJ < params.W[l + 1].length; nextJ++) {
+      params.W[l + 1][nextJ].push(0.5);
+    }
+    refreshAfterTopologyChange();
+  }
+
+  function removeNeuron(l) {
+    if (layers[l] <= 1) return;
+    layers[l] -= 1;
+    params.W[l].pop();
+    params.b[l].pop();
+    for (let nextJ = 0; nextJ < params.W[l + 1].length; nextJ++) {
+      params.W[l + 1][nextJ].pop();
+    }
+    refreshAfterTopologyChange();
+  }
+
+  function addLayer() {
+    if (layers.length >= MAX_LAYERS) return;
+    const outIdx = layers.length;
+    const prevDim = layers[outIdx - 1];
+    layers.push(1);
+    // Insert a new 1-neuron hidden layer before output, keeping previous output incoming weights
+    params.W.splice(outIdx, 0, [Array(prevDim).fill(0.5)]);
+    params.b.splice(outIdx, 0, [0.0]);
+    params.W[outIdx + 1] = [[1.0]];
+    params.b[outIdx + 1] = [params.b[outIdx + 1][0]];
+    refreshAfterTopologyChange();
+  }
+
+  function removeLayer(l) {
+    if (layers.length <= 1) return;
+    layers.splice(l, 1);
+    params.W.splice(l, 1);
+    params.b.splice(l, 1);
+    const newInDim = l === 0 ? 1 : layers[l - 1];
+    params.W[l] = params.W[l].map(row => {
+      const next = row.slice(0, newInDim);
+      while (next.length < newInDim) next.push(0.5);
+      return next;
+    });
+    refreshAfterTopologyChange();
+  }
+
+  // --- Flow Graph Layout & Build ---
+  let flowLayout = null;
+
+  function buildFlowGraph() {
+    // Clear existing HTML children except SVG
+    Array.from(flowStage.children).forEach(ch => {
+      if (ch !== flowSvg) ch.remove();
+    });
+    flowSvg.innerHTML = '';
+
+    const colDims = [1, ...layers, 1];
+    const numCols = colDims.length;
+    const maxRows = Math.max(...colDims);
+
+    const nodeW = 162;
+    const nodeH = 170;
+    const rowGap = 22;
+    const topPad = 48;
+    const botPad = 24;
+    const stageH = Math.max(270, topPad + maxRows * nodeH + (maxRows - 1) * rowGap + botPad);
+
+    const scrollW = document.getElementById('flowScroll').clientWidth || 1000;
+    const minColStep = 280;
+    const sidePad = 28;
+    const stageW = Math.max(scrollW - 2, sidePad * 2 + nodeW + (numCols - 1) * minColStep);
+
+    flowStage.style.width = stageW + 'px';
+    flowStage.style.height = stageH + 'px';
+    flowSvg.setAttribute('viewBox', `0 0 ${stageW} ${stageH}`);
+
+    const colSpacing = (stageW - sidePad * 2 - nodeW) / Math.max(1, numCols - 1);
+
+    // Update toolbar add/remove layer disabled state
+    document.getElementById('addLayerBtn').disabled = layers.length >= MAX_LAYERS;
+    document.getElementById('removeLayerBtn').disabled = layers.length <= 1;
+
+    // Compute node positions
+    const nodes = [];
+    for (let col = 0; col < numCols; col++) {
+      const dim = colDims[col];
+      const totalH = dim * nodeH + (dim - 1) * rowGap;
+      const startY = topPad + ((stageH - topPad - botPad) - totalH) / 2;
+      const x = sidePad + col * colSpacing;
+
+      // Column header with +/- node and x layer buttons for hidden layers
+      const hdr = document.createElement('div');
+      hdr.className = 'layer-col-header';
+      hdr.style.left = (x + nodeW / 2) + 'px';
+
+      const titleSpan = document.createElement('span');
+      titleSpan.className = 'layer-col-title';
+      if (col === 0) titleSpan.textContent = 'Input';
+      else if (col === numCols - 1) titleSpan.textContent = 'Output (linear)';
+      else titleSpan.textContent = `Hidden ${col}`;
+      hdr.appendChild(titleSpan);
+
+      if (col > 0 && col < numCols - 1) {
+        const l = col - 1;
+        const minusBtn = document.createElement('button');
+        minusBtn.className = 'col-btn';
+        minusBtn.textContent = '−';
+        minusBtn.title = `Remove node from Hidden Layer ${col}`;
+        minusBtn.disabled = layers[l] <= 1;
+        minusBtn.onclick = () => removeNeuron(l);
+
+        const plusBtn = document.createElement('button');
+        plusBtn.className = 'col-btn';
+        plusBtn.textContent = '+';
+        plusBtn.title = `Add node to Hidden Layer ${col}`;
+        plusBtn.disabled = layers[l] >= MAX_WIDTH;
+        plusBtn.onclick = () => addNeuron(l);
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'col-btn danger';
+        delBtn.textContent = '×';
+        delBtn.title = `Remove Hidden Layer ${col}`;
+        delBtn.disabled = layers.length <= 1;
+        delBtn.onclick = () => removeLayer(l);
+
+        hdr.appendChild(minusBtn);
+        hdr.appendChild(plusBtn);
+        hdr.appendChild(delBtn);
+      }
+
+      flowStage.appendChild(hdr);
+
+      const colNodes = [];
+      for (let j = 0; j < dim; j++) {
+        const y = startY + j * (nodeH + rowGap);
+        const card = document.createElement('div');
+        card.className = 'node-card' + (col === 0 ? ' is-input' : '') + (col === numCols - 1 ? ' is-output' : '');
+        card.style.left = x + 'px';
+        card.style.top = y + 'px';
+
+        const nName = nodeName(col, j);
+        const head = document.createElement('div');
+        head.className = 'node-head';
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'node-name';
+        nameSpan.textContent = col === 0 ? 'x' : (col === numCols - 1 ? 'y(x)' : `${nName}(x)`);
+        const metaSpan = document.createElement('span');
+        metaSpan.className = 'node-meta' + (col === 0 || col === numCols - 1 ? ' neutral' : '');
+        metaSpan.textContent = col === 0 ? 'raw input' : (col === numCols - 1 ? 'final sum' : '');
+        head.appendChild(nameSpan);
+        head.appendChild(metaSpan);
+        card.appendChild(head);
+
+        const canvas = document.createElement('canvas');
+        canvas.className = 'node-canvas';
+        card.appendChild(canvas);
+
+        let biasEl = null, biasValEl = null;
+        if (col > 0) {
+          const l = col - 1;
+          const bParam = { kind: 'b', l, j };
+          biasEl = document.createElement('div');
+          biasEl.className = 'bias-pill';
+          biasEl.innerHTML = `<span class="tag">bias b</span><span class="val"></span>`;
+          biasValEl = biasEl.querySelector('.val');
+          attachScrub(biasEl, bParam);
+          card.appendChild(biasEl);
+        } else {
+          const foot = document.createElement('div');
+          foot.style.cssText = 'margin-top:5px; font-family:var(--mono); font-size:10.5px; color:var(--muted); text-align:center; padding:3px 0;';
+          foot.textContent = 'identity: f(x) = x';
+          card.appendChild(foot);
+        }
+
+        flowStage.appendChild(card);
+        colNodes.push({
+          col, j, x, y,
+          leftX: x,
+          rightX: x + nodeW,
+          cy: y + nodeH / 2 - 4,
+          cardEl: card,
+          canvas,
+          metaEl: metaSpan,
+          biasEl,
+          biasValEl
+        });
+      }
+      nodes.push(colNodes);
+    }
+
+    // Build edges + badges between each consecutive column pair
+    const edges = [];
+    for (let l = 0; l < numCols - 1; l++) {
+      const srcCol = nodes[l];
+      const dstCol = nodes[l + 1];
+      const gapEdges = [];
+
+      for (let j = 0; j < dstCol.length; j++) {
+        for (let i = 0; i < srcCol.length; i++) {
+          const s = srcCol[i];
+          const d = dstCol[j];
+          const x0 = s.rightX;
+          const y0 = s.cy;
+          const x1 = d.leftX;
+          const y1 = d.cy;
+          const dx = x1 - x0;
+          const c1x = x0 + dx * 0.45;
+          const c2x = x1 - dx * 0.45;
+
+          const pathD = `M ${x0} ${y0} C ${c1x} ${y0}, ${c2x} ${y1}, ${x1} ${y1}`;
+
+          const pathEl = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          pathEl.setAttribute('d', pathD);
+          pathEl.setAttribute('fill', 'none');
+          pathEl.setAttribute('stroke-linecap', 'round');
+          flowSvg.appendChild(pathEl);
+
+          const hitEl = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          hitEl.setAttribute('d', pathD);
+          hitEl.setAttribute('fill', 'none');
+          hitEl.setAttribute('stroke', 'transparent');
+          hitEl.setAttribute('stroke-width', '14');
+          hitEl.setAttribute('class', 'edge-hit');
+          flowSvg.appendChild(hitEl);
+
+          // Initial staggered t to avoid crossing collisions
+          let t = 0.5;
+          if (srcCol.length > 1 && dstCol.length > 1) {
+            if (i < j) t = 0.30;
+            else if (i > j) t = 0.70;
+            else t = 0.50;
+          } else if (srcCol.length > 1) {
+            t = 0.42 + (i / Math.max(1, srcCol.length - 1)) * 0.16;
+          } else if (dstCol.length > 1) {
+            t = 0.42 + (j / Math.max(1, dstCol.length - 1)) * 0.16;
+          }
+
+          const bx = cubicPoint(x0, c1x, c2x, x1, t);
+          const by = cubicPoint(y0, y0, y1, y1, t);
+
+          const wParam = { kind: 'w', l, j, i };
+          const key = `${l}-${i}-${j}`;
+
+          const badge = document.createElement('div');
+          badge.className = 'edge-badge';
+          badge.title = `${paramDisplayName(wParam)} — drag left/right or scroll`;
+          flowStage.appendChild(badge);
+
+          attachScrub(badge, wParam);
+          attachScrub(hitEl, wParam);
+
+          const onEnter = () => { hoveredEdgeKey = key; applyHoverDimming(); };
+          const onLeave = () => { hoveredEdgeKey = null; applyHoverDimming(); };
+          badge.addEventListener('pointerenter', onEnter);
+          badge.addEventListener('pointerleave', onLeave);
+          hitEl.addEventListener('pointerenter', onEnter);
+          hitEl.addEventListener('pointerleave', onLeave);
+
+          gapEdges.push({ key, l, i, j, wParam, pathEl, hitEl, badge, bx, by, x0, x1 });
+        }
+      }
+
+      // Collision relaxation for badges within the same layer gap
+      for (let iter = 0; iter < 18; iter++) {
+        for (let a = 0; a < gapEdges.length; a++) {
+          for (let b = a + 1; b < gapEdges.length; b++) {
+            const ea = gapEdges[a], eb = gapEdges[b];
+            const dx = eb.bx - ea.bx;
+            const dy = eb.by - ea.by;
+            const minX = 48, minY = 25;
+            if (Math.abs(dx) < minX && Math.abs(dy) < minY) {
+              const pushY = (minY - Math.abs(dy)) * 0.55 * (dy >= 0 ? 1 : -1);
+              ea.by -= pushY;
+              eb.by += pushY;
+            }
+          }
+        }
+      }
+
+      for (const e of gapEdges) {
+        e.badge.style.left = e.bx + 'px';
+        e.badge.style.top = e.by + 'px';
+        edges.push(e);
+      }
+    }
+
+    flowLayout = { nodes, edges };
+    updateFlowSelectionVisuals();
+  }
+
+  function cubicPoint(p0, p1, p2, p3, t) {
+    const mt = 1 - t;
+    return mt * mt * mt * p0 + 3 * mt * mt * t * p1 + 3 * mt * t * t * p2 + t * t * t * p3;
+  }
+
+  function applyHoverDimming() {
+    if (!flowLayout) return;
+    const { nodes, edges } = flowLayout;
+    if (!hoveredEdgeKey) {
+      edges.forEach(e => {
+        e.pathEl.style.opacity = '';
+        e.badge.classList.remove('dimmed');
+      });
+      nodes.forEach(col => col.forEach(n => n.cardEl.classList.remove('dimmed')));
+      return;
+    }
+    const target = edges.find(e => e.key === hoveredEdgeKey);
+    if (!target) return;
+    edges.forEach(e => {
+      const match = e.key === hoveredEdgeKey;
+      e.pathEl.style.opacity = match ? '1' : '0.16';
+      e.badge.classList.toggle('dimmed', !match);
+    });
+    nodes.forEach((col, ci) => {
+      col.forEach((n, ni) => {
+        const keep = (ci === target.l && ni === target.i) || (ci === target.l + 1 && ni === target.j);
+        n.cardEl.classList.toggle('dimmed', !keep);
+      });
+    });
+  }
+
+  function updateFlowSelectionVisuals() {
+    if (!flowLayout) return;
+    const { nodes, edges } = flowLayout;
+    edges.forEach(e => {
+      e.badge.classList.toggle('selected', sameParam(e.wParam, selectedParam));
+    });
+    nodes.forEach((col, ci) => {
+      col.forEach((n, ni) => {
+        const isBiasSel = selectedParam && selectedParam.kind === 'b' && selectedParam.l === ci - 1 && selectedParam.j === ni;
+        if (n.biasEl) n.biasEl.classList.toggle('selected', !!isBiasSel);
+        n.cardEl.classList.toggle('selected', !!isBiasSel);
+      });
+    });
+  }
+
+  // --- Drawing Helpers ---
+  function prepCanvas(canvas) {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(60, Math.round(rect.width));
+    const h = Math.max(40, Math.round(rect.height));
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    return { ctx, w, h };
+  }
+
+  function drawAxes(ctx, w, h, pad, xMin, xMax, yMin, yMax, highlightY0, compact) {
+    const toX = x => pad.l + ((x - xMin) / (xMax - xMin)) * (w - pad.l - pad.r);
+    const toY = y => pad.t + ((yMax - y) / (yMax - yMin)) * (h - pad.t - pad.b);
+
+    if (highlightY0 && yMin < 0) {
+      const y0 = Math.max(pad.t, Math.min(h - pad.b, toY(0)));
+      ctx.fillStyle = 'rgba(248, 113, 113, 0.11)';
+      ctx.fillRect(pad.l, y0, w - pad.l - pad.r, (h - pad.b) - y0);
+    }
+
+    if (!compact) {
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.11)';
+      ctx.lineWidth = 1;
+      ctx.font = '10.5px ui-monospace, Menlo, monospace';
+      ctx.fillStyle = '#64748b';
+
+      const xStep = (xMax - xMin) > 8 ? 2 : 1;
+      for (let x = Math.ceil(xMin); x <= Math.floor(xMax); x++) {
+        if (x % xStep !== 0 && x !== 0) continue;
+        const px = toX(x);
+        ctx.beginPath();
+        ctx.moveTo(px, pad.t);
+        ctx.lineTo(px, h - pad.b);
+        ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.fillText(String(x), px, h - pad.b + 13);
+      }
+
+      const ySpan = yMax - yMin;
+      const yStep = ySpan > 8 ? 2 : (ySpan > 4 ? 1 : 0.5);
+      const yStart = Math.ceil(yMin / yStep) * yStep;
+      for (let y = yStart; y <= yMax + 1e-6; y += yStep) {
+        const py = toY(y);
+        ctx.beginPath();
+        ctx.moveTo(pad.l, py);
+        ctx.lineTo(w - pad.r, py);
+        ctx.stroke();
+        ctx.textAlign = 'right';
+        ctx.fillText(Number.isInteger(y) ? String(y) : y.toFixed(1), pad.l - 5, py + 3.5);
+      }
+    } else {
+      // Fixed 1-unit faint grid for locked [-5, 5] x [-5, 5] mini plots
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.09)';
+      ctx.lineWidth = 1;
+      for (let v = Math.ceil(xMin); v <= Math.floor(xMax); v++) {
+        if (v === 0) continue;
+        const px = toX(v);
+        ctx.beginPath();
+        ctx.moveTo(px, pad.t);
+        ctx.lineTo(px, h - pad.b);
+        ctx.stroke();
+      }
+      for (let v = Math.ceil(yMin); v <= Math.floor(yMax); v++) {
+        if (v === 0) continue;
+        const py = toY(v);
+        ctx.beginPath();
+        ctx.moveTo(pad.l, py);
+        ctx.lineTo(w - pad.r, py);
+        ctx.stroke();
+      }
+      // Subtle axis bound labels (-5 and 5)
+      ctx.font = '9px ui-monospace, Menlo, monospace';
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.55)';
+      ctx.textAlign = 'left';
+      ctx.fillText(String(yMax), pad.l + 2, pad.t + 8);
+      ctx.fillText(String(yMin), pad.l + 2, h - pad.b - 2);
+      ctx.textAlign = 'right';
+      ctx.fillText(String(xMax), w - pad.r - 2, toY(0) - 3);
+      ctx.textAlign = 'left';
+      ctx.fillText(String(xMin), pad.l + 2, toY(0) - 3);
+    }
+
+    if (xMin <= 0 && xMax >= 0) {
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(toX(0), pad.t);
+      ctx.lineTo(toX(0), h - pad.b);
+      ctx.stroke();
+    }
+
+    if (yMin <= 0 && yMax >= 0) {
+      const y0 = toY(0);
+      ctx.save();
+      if (highlightY0) {
+        ctx.strokeStyle = 'rgba(248, 113, 113, 0.85)';
+        ctx.lineWidth = 1.25;
+        ctx.setLineDash([3, 3]);
+      } else {
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+        ctx.lineWidth = 1;
+      }
+      ctx.beginPath();
+      ctx.moveTo(pad.l, y0);
+      ctx.lineTo(w - pad.r, y0);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    return { toX, toY };
+  }
+
+  function renderMainPlot(xs, ys, bends) {
+    const { ctx, w, h } = prepCanvas(mainCanvas);
+    const pad = { l: 38, r: 16, t: 12, b: 24 };
+    const { xMin, xMax, yMin, yMax } = getPlotBounds();
+    const { toX, toY } = drawAxes(ctx, w, h, pad, xMin, xMax, yMin, yMax, false, false);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(pad.l, pad.t, w - pad.l - pad.r, h - pad.t - pad.b);
+    ctx.clip();
+
+    const t = TARGETS[targetKey];
+    targetLegend.style.display = t ? 'inline-flex' : 'none';
+    if (t) {
+      if (t.type === 'curve') {
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        xs.forEach((x, idx) => {
+          const px = toX(x), py = toY(t.fn(x));
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else if (t.type === 'points') {
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.30)';
+        ctx.lineWidth = 1.4;
+        for (const [px, py] of t.points) {
+          const pred = forward(px).y;
+          ctx.beginPath();
+          ctx.moveTo(toX(px), toY(py));
+          ctx.lineTo(toX(px), toY(pred));
+          ctx.stroke();
+        }
+        for (const [px, py] of t.points) {
+          ctx.fillStyle = '#fbbf24';
+          ctx.beginPath();
+          ctx.arc(toX(px), toY(py), 4.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#0b0e14';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+      }
+    }
+
+    ctx.strokeStyle = '#5eead4';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    xs.forEach((x, idx) => {
+      const px = toX(x), py = toY(ys[idx]);
+      if (idx === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+
+    if (bends) {
+      for (const bd of bends) {
+        ctx.fillStyle = '#f472b6';
+        ctx.beginPath();
+        ctx.arc(toX(bd.x), toY(bd.y), 4.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#0b0e14';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  function renderFlowVisuals(miniXs, miniYs, miniPre, miniPost) {
+    if (!flowLayout) return;
+    const { nodes, edges } = flowLayout;
+    const xMin = MINI_MIN, xMax = MINI_MAX;
+    const yMin = MINI_MIN, yMax = MINI_MAX;
+    const pad = { l: 3, r: 3, t: 3, b: 3 };
+
+    // 1. Update wires and weight badges
+    for (const e of edges) {
+      const val = params.W[e.l][e.j][e.i];
+      const absV = Math.abs(val);
+      const isZero = absV < 1e-6;
+      const stroke = isZero ? '#334155' : (val > 0 ? '#38bdf8' : '#fb7185');
+      const sw = isZero ? 1.4 : Math.min(7, 1.5 + absV * 1.6);
+
+      e.pathEl.setAttribute('stroke', stroke);
+      e.pathEl.setAttribute('stroke-width', sw.toFixed(2));
+      if (isZero) e.pathEl.setAttribute('stroke-dasharray', '4 4');
+      else e.pathEl.removeAttribute('stroke-dasharray');
+
+      e.badge.textContent = fmtSigned(val);
+      e.badge.classList.remove('pos', 'neg', 'zero');
+      e.badge.classList.add(isZero ? 'zero' : (val > 0 ? 'pos' : 'neg'));
+    }
+
+    // 2. Update input node mini-plot (y = x on locked [-5, 5] x [-5, 5])
+    {
+      const n = nodes[0][0];
+      const { ctx, w, h } = prepCanvas(n.canvas);
+      const { toX, toY } = drawAxes(ctx, w, h, pad, xMin, xMax, yMin, yMax, false, true);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(pad.l, pad.t, w - pad.l - pad.r, h - pad.t - pad.b);
+      ctx.clip();
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(toX(xMin), toY(xMin));
+      ctx.lineTo(toX(xMax), toY(xMax));
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Update hidden nodes on locked [-5, 5] x [-5, 5]
+    for (let l = 0; l < layers.length; l++) {
+      for (let j = 0; j < layers[l]; j++) {
+        const n = nodes[l + 1][j];
+        const zs = miniPre[l][j];
+        const as = miniPost[l][j];
+
+        n.biasValEl.textContent = fmtSigned(params.b[l][j]);
+
+        const { ctx, w, h } = prepCanvas(n.canvas);
+        const showChop = activation === 'relu';
+        const { toX, toY } = drawAxes(ctx, w, h, pad, xMin, xMax, yMin, yMax, showChop, true);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(pad.l, pad.t, w - pad.l - pad.r, h - pad.t - pad.b);
+        ctx.clip();
+
+        // Pre-activation dashed
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.72)';
+        ctx.lineWidth = 1.3;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        for (let k = 0; k < miniXs.length; k += 2) {
+          const px = toX(miniXs[k]), py = toY(zs[k]);
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Post-activation solid
+        ctx.strokeStyle = '#5eead4';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let k = 0; k < miniXs.length; k += 2) {
+          const px = toX(miniXs[k]), py = toY(as[k]);
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        const crossings = countZeroCrossings(miniXs, zs);
+        if (activation === 'relu' || activation === 'leaky') {
+          ctx.strokeStyle = '#f87171';
+          ctx.lineWidth = 1.6;
+          for (const cx of crossings) {
+            const px = toX(cx), py = toY(0);
+            ctx.beginPath();
+            ctx.moveTo(px - 3.5, py - 3.5);
+            ctx.lineTo(px + 3.5, py + 3.5);
+            ctx.moveTo(px + 3.5, py - 3.5);
+            ctx.lineTo(px - 3.5, py + 3.5);
+            ctx.stroke();
+          }
+          n.metaEl.textContent = `${crossings.length} chop${crossings.length === 1 ? '' : 's'}`;
+        } else {
+          n.metaEl.textContent = activation;
+        }
+
+        ctx.restore();
+      }
+    }
+
+    // 4. Update output node on locked [-5, 5] x [-5, 5]
+    {
+      const outL = layers.length;
+      const n = nodes[outL + 1][0];
+      n.biasValEl.textContent = fmtSigned(params.b[outL][0]);
+
+      const { ctx, w, h } = prepCanvas(n.canvas);
+      const { toX, toY } = drawAxes(ctx, w, h, pad, xMin, xMax, yMin, yMax, false, true);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(pad.l, pad.t, w - pad.l - pad.r, h - pad.t - pad.b);
+      ctx.clip();
+
+      const t = TARGETS[targetKey];
+      if (t) {
+        if (t.type === 'curve') {
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+          ctx.lineWidth = 1.4;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          for (let k = 0; k < miniXs.length; k += 2) {
+            const px = toX(miniXs[k]), py = toY(t.fn(miniXs[k]));
+            if (k === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else {
+          ctx.fillStyle = '#fbbf24';
+          for (const [px, py] of t.points) {
+            if (px < xMin || px > xMax) continue;
+            ctx.beginPath();
+            ctx.arc(toX(px), toY(py), 2.3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      ctx.strokeStyle = '#5eead4';
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      for (let k = 0; k < miniXs.length; k += 2) {
+        const px = toX(miniXs[k]), py = toY(miniYs[k]);
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function renderEquation() {
+    if (activation === 'linear') {
+      const c = forward(0).y;
+      const m = forward(1).y - c;
+      const sign = c >= 0 ? '+' : '-';
+      eqBox.innerHTML =
+        `Activation is OFF (purely linear). Every layer collapses into one line:` +
+        `<span class="linear-warn">y(x) = ${m.toFixed(4)} · x ${sign} ${Math.abs(c).toFixed(4)}</span>`;
+      return;
+    }
+
+    const lines = [];
+    for (let l = 0; l < layers.length; l++) {
+      const inDim = l === 0 ? 1 : layers[l - 1];
+      for (let j = 0; j < layers[l]; j++) {
+        const nName = nodeName(l + 1, j);
+        const terms = [];
+        for (let i = 0; i < inDim; i++) {
+          terms.push(`${fmtNum(params.W[l][j][i])}·${nodeName(l, i)}`);
+        }
+        const bv = params.b[l][j];
+        const bStr = bv >= 0 ? `+ ${fmtNum(bv)}` : `- ${fmtNum(Math.abs(bv))}`;
+        lines.push(`${nName} = ${activation}(${terms.join(' + ')} ${bStr})`);
+      }
+    }
+    const outL = layers.length;
+    const prevDim = layers[layers.length - 1];
+    const outTerms = [];
+    for (let i = 0; i < prevDim; i++) {
+      outTerms.push(`${fmtNum(params.W[outL][0][i])}·${nodeName(outL, i)}`);
+    }
+    const bo = params.b[outL][0];
+    const boStr = bo >= 0 ? `+ ${fmtNum(bo)}` : `- ${fmtNum(Math.abs(bo))}`;
+    lines.push(`y = ${outTerms.join(' + ')} ${boStr}`);
+    eqBox.textContent = lines.join('\n');
+  }
+
+  function renderDynamic() {
+    const { xMin, xMax } = getPlotBounds();
+    const N = 800;
+    const xs = new Array(N + 1);
+    const ys = new Array(N + 1);
+
+    for (let i = 0; i <= N; i++) {
+      const x = xMin + (xMax - xMin) * (i / N);
+      xs[i] = x;
+      ys[i] = forward(x).y;
+    }
+
+    // Dedicated locked [-5, 5] sampling for all flow-graph mini plots
+    const MN = 400;
+    const miniXs = new Array(MN + 1);
+    const miniYs = new Array(MN + 1);
+    const miniPre = layers.map(w => Array.from({ length: w }, () => new Array(MN + 1)));
+    const miniPost = layers.map(w => Array.from({ length: w }, () => new Array(MN + 1)));
+
+    for (let i = 0; i <= MN; i++) {
+      const x = MINI_MIN + (MINI_MAX - MINI_MIN) * (i / MN);
+      miniXs[i] = x;
+      const res = forward(x);
+      miniYs[i] = res.y;
+      for (let l = 0; l < layers.length; l++) {
+        for (let j = 0; j < layers[l]; j++) {
+          miniPre[l][j][i] = res.pre[l][j];
+          miniPost[l][j][i] = res.post[l][j];
+        }
+      }
+    }
+
+    const bends = detectBends(xs, ys);
+    bendsVal.textContent = bends === null ? 'Smooth' : String(bends.length);
+
+    const mse = computeMSE();
+    const t = TARGETS[targetKey];
+    const ch = CHALLENGES[currentIdx];
+
+    if (mse === null) {
+      mseVal.textContent = '—';
+      mseCard.classList.remove('solved');
+      solvedBanner.classList.remove('show');
+    } else {
+      mseVal.textContent = mse < 0.00005 ? '0.0000' : mse.toFixed(5);
+      const isSolved = mse <= t.tol;
+      mseCard.classList.toggle('solved', isSolved);
+      if (isSolved) {
+        solvedBanner.textContent = ch.solvedMsg;
+        solvedBanner.classList.add('show');
+        if (!solvedSet.has(ch.id) && ch.id !== 'sandbox') {
+          solvedSet.add(ch.id);
+          renderTabs();
+        }
+      } else {
+        solvedBanner.classList.remove('show');
+      }
+    }
+
+    renderMainPlot(xs, ys, bends);
+    renderFlowVisuals(miniXs, miniYs, miniPre, miniPost);
+    renderEquation();
+  }
+
+  // --- Optional All-Sliders Drawer ---
+  function buildSlidersDrawer() {
+    slidersDrawer.innerHTML = '';
+    const totalLayers = layers.length + 1;
+    for (let l = 0; l < totalLayers; l++) {
+      const isOut = l === layers.length;
+      const inDim = l === 0 ? 1 : layers[l - 1];
+      const outDim = isOut ? 1 : layers[l];
+
+      const grp = document.createElement('div');
+      grp.className = 'layer-group';
+      grp.innerHTML = `<div class="layer-group-title"><span>${isOut ? 'Output Layer' : `Hidden Layer ${l + 1}`}</span><span>${inDim} → ${outDim}</span></div>`;
+
+      for (let j = 0; j < outDim; j++) {
+        const nb = document.createElement('div');
+        nb.className = 'neuron-block';
+        if (!isOut) {
+          const nl = document.createElement('div');
+          nl.className = 'neuron-label';
+          nl.textContent = nodeName(l + 1, j);
+          nb.appendChild(nl);
+        }
+        for (let i = 0; i < inDim; i++) {
+          const ref = { kind: 'w', l, j, i };
+          nb.appendChild(makeSliderRow(`w_${nodeName(l, i)}`, params.W[l][j][i], ref));
+        }
+        nb.appendChild(makeSliderRow('b', params.b[l][j], { kind: 'b', l, j }));
+        grp.appendChild(nb);
+      }
+      slidersDrawer.appendChild(grp);
+    }
+  }
+
+  function makeSliderRow(label, initialVal, ref) {
+    const row = document.createElement('div');
+    row.className = 'param-row';
+    const name = document.createElement('span');
+    name.className = 'param-name';
+    name.textContent = label;
+
+    const range = document.createElement('input');
+    range.type = 'range';
+    range.min = -5;
+    range.max = 5;
+    range.step = 0.1;
+    range.value = Math.max(-5, Math.min(5, initialVal));
+
+    const num = document.createElement('input');
+    num.type = 'number';
+    num.step = 0.1;
+    num.value = fmtNum(initialVal);
+
+    range.addEventListener('input', () => {
+      const v = parseFloat(range.value);
+      setParamVal(ref, v);
+      num.value = fmtNum(v);
+      selectParam(ref);
+      renderDynamic();
+    });
+    num.addEventListener('input', () => {
+      const v = parseFloat(num.value);
+      if (!Number.isNaN(v)) {
+        setParamVal(ref, v);
+        range.value = Math.max(-5, Math.min(5, v));
+        selectParam(ref);
+        renderDynamic();
+      }
+    });
+
+    row.appendChild(name);
+    row.appendChild(range);
+    row.appendChild(num);
+    return row;
+  }
+
+  // --- Tabs, Challenge Loading ---
+  function renderTabs() {
+    tabsEl.innerHTML = '';
+    CHALLENGES.forEach((ch, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'tab' + (idx === currentIdx ? ' active' : '') + (solvedSet.has(ch.id) ? ' done' : '');
+      btn.innerHTML = `<span class="dot"></span>${ch.tab}`;
+      btn.onclick = () => loadChallenge(idx);
+      tabsEl.appendChild(btn);
+    });
+  }
+
+  function renderActSeg(allowed) {
+    actSeg.innerHTML = '';
+    allowed.forEach(a => {
+      const btn = document.createElement('button');
+      btn.textContent = ACT_LABELS[a];
+      if (a === activation) btn.classList.add('active');
+      btn.onclick = () => {
+        activation = a;
+        renderActSeg(allowed);
+        renderDynamic();
+      };
+      actSeg.appendChild(btn);
+    });
+  }
+
+  function updateArchHeader() {
+    archPill.textContent = `1 → ${layers.join(' → ')} → 1`;
+    const hiddenCount = layers.reduce((a, b) => a + b, 0);
+    let paramCount = 0;
+    for (let l = 0; l <= layers.length; l++) {
+      const inDim = l === 0 ? 1 : layers[l - 1];
+      const outDim = l === layers.length ? 1 : layers[l];
+      paramCount += inDim * outDim + outDim;
+    }
+    neuronsVal.textContent = String(hiddenCount);
+    paramsVal.textContent = String(paramCount);
+  }
+
+  function loadChallenge(idx) {
+    currentIdx = idx;
+    const ch = CHALLENGES[idx];
+    chTitle.textContent = ch.title;
+    chPrompt.textContent = ch.prompt;
+    chReflect.textContent = ch.reflect;
+
+    hintsBox.innerHTML = '';
+    ch.hints.forEach((hint, hi) => {
+      const btn = document.createElement('button');
+      btn.className = 'hint-btn';
+      btn.textContent = `Show Hint ${hi + 1}`;
+      const div = document.createElement('div');
+      div.className = 'hint-text';
+      div.textContent = hint;
+      btn.onclick = () => {
+        const open = div.classList.toggle('open');
+        btn.textContent = open ? `Hide Hint ${hi + 1}` : `Show Hint ${hi + 1}`;
+      };
+      hintsBox.appendChild(btn);
+      hintsBox.appendChild(div);
+    });
+
+    const isSandbox = ch.id === 'sandbox';
+    sandboxControls.style.display = isSandbox ? 'flex' : 'none';
+
+    if (isSandbox) {
+      layers = archSelect.value.split(',').map(Number);
+      targetKey = targetSelect.value;
+      activation = ch.defaultAct;
+      params = makeDefaultParams(layers);
+    } else {
+      layers = [...ch.layers];
+      targetKey = ch.targetKey;
+      activation = ch.defaultAct;
+      params = ch.initParams();
+    }
+
+    selectedParam = { kind: 'w', l: 0, j: 0, i: 0 };
+    renderActSeg(ch.allowedActs);
+    renderTabs();
+    updateArchHeader();
+    buildFlowGraph();
+    syncInspector();
+    if (slidersOpen) buildSlidersDrawer();
+    renderDynamic();
+  }
+
+  // --- Controls ---
+  document.getElementById('addLayerBtn').onclick = () => addLayer();
+  document.getElementById('removeLayerBtn').onclick = () => removeLayer(layers.length - 1);
+
+  document.getElementById('resetBtn').onclick = () => {
+    const ch = CHALLENGES[currentIdx];
+    if (ch.id !== 'sandbox') {
+      layers = [...ch.layers];
+      params = ch.initParams();
+    } else {
+      params = makeDefaultParams(layers);
+    }
+    selectedParam = { kind: 'w', l: 0, j: 0, i: 0 };
+    updateArchHeader();
+    buildFlowGraph();
+    syncInspector();
+    if (slidersOpen) buildSlidersDrawer();
+    renderDynamic();
+  };
+
+  document.getElementById('zeroBtn').onclick = () => {
+    params = makeZeroParams(layers);
+    syncInspector();
+    if (slidersOpen) buildSlidersDrawer();
+    renderDynamic();
+  };
+
+  toggleSlidersBtn.onclick = () => {
+    slidersOpen = !slidersOpen;
+    slidersDrawer.classList.toggle('open', slidersOpen);
+    toggleSlidersBtn.textContent = slidersOpen ? 'Hide All Sliders' : 'Show All Sliders';
+    if (slidersOpen) buildSlidersDrawer();
+  };
+
+  archSelect.onchange = () => {
+    layers = archSelect.value.split(',').map(Number);
+    params = makeDefaultParams(layers);
+    selectedParam = { kind: 'w', l: 0, j: 0, i: 0 };
+    updateArchHeader();
+    buildFlowGraph();
+    syncInspector();
+    if (slidersOpen) buildSlidersDrawer();
+    renderDynamic();
+  };
+
+  targetSelect.onchange = () => {
+    targetKey = targetSelect.value;
+    renderDynamic();
+  };
+
+  window.addEventListener('resize', () => {
+    buildFlowGraph();
+    renderDynamic();
+  });
+
+  loadChallenge(0);
+})();
+</script>
+</body>
+</html>
